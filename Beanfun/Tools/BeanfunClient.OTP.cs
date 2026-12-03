@@ -94,18 +94,37 @@ namespace Beanfun
                         unkValue,
                         referer
                     ); // v2 頁可能缺表單欄，失敗不擋
-                    string otp = TryOtpV2(
-                        host,
-                        launch,
-                        service_code,
-                        service_region,
-                        referer,
-                        ref integrity,
-                        local,
-                        ref githubTried
-                    );
-                    if (otp != null)
-                        return otp;
+                    string ticket = LaunchData.DecodeLaunchData(launch.Data, out var legacy);
+                    if (!string.IsNullOrEmpty(ticket))
+                    {
+                        string otp = TryOtpV2(
+                            host,
+                            launch,
+                            ticket,
+                            service_code,
+                            service_region,
+                            referer,
+                            ref integrity,
+                            local,
+                            ref githubTried
+                        );
+                        if (otp != null)
+                            return otp;
+                    }
+                    else if (legacy != null)
+                    {
+                        string otp = TryHandoffLegacyOtp(
+                            host,
+                            launch,
+                            legacy,
+                            referer,
+                            ref integrity,
+                            local,
+                            ref githubTried
+                        );
+                        if (otp != null || string.IsNullOrEmpty(longPollingKey))
+                            return otp;
+                    }
                     if (string.IsNullOrEmpty(longPollingKey))
                         return null; // 已遷移頁沒有舊 GET 可用
                 }
@@ -275,6 +294,7 @@ namespace Beanfun
         private string TryOtpV2(
             string host,
             LaunchHandoff launch,
+            string ticket,
             string service_code,
             string service_region,
             string referer,
@@ -290,6 +310,7 @@ namespace Beanfun
                 string otp = GetOtpV2(
                     host,
                     launch,
+                    ticket,
                     service_code,
                     service_region,
                     integrity,
@@ -346,22 +367,75 @@ namespace Beanfun
             return otpUrl;
         }
 
+        private string TryHandoffLegacyOtp(
+            string host,
+            LaunchHandoff launch,
+            LaunchData.LegacyOtpParams parameters,
+            string referer,
+            ref GgmIntegrity integrity,
+            GgmIntegrity local,
+            ref bool githubTried
+        )
+        {
+            string loginHost = App.LoginRegion == "TW"
+                ? "tw.newlogin.beanfun.com"
+                : "login.hk.beanfun.com";
+            string cookiesPage = this.DownloadString(
+                $"https://{loginHost}/generic_handlers/get_cookies.ashx"
+            );
+            Match secretMatch = Regex.Match(
+                cookiesPage ?? "",
+                "var m_strSecretCode = '(.*)';"
+            );
+            if (!secretMatch.Success || string.IsNullOrEmpty(secretMatch.Groups[1].Value))
+            {
+                this.errmsg = "OTPNoSecretCode";
+                return null;
+            }
+
+            while (true)
+            {
+                string url =
+                    $"https://{host}/beanfun_block/generic_handlers/get_webstart_otp.ashx"
+                    + $"?SN={Uri.EscapeDataString(launch.Sn)}"
+                    + $"&WebToken={Uri.EscapeDataString(this.WebToken ?? "")}"
+                    + $"&SecretCode={Uri.EscapeDataString(secretMatch.Groups[1].Value)}"
+                    + $"&ppppp={Uri.EscapeDataString(parameters.Ppppp)}"
+                    + $"&ServiceCode={Uri.EscapeDataString(parameters.ServiceCode)}"
+                    + $"&ServiceRegion={Uri.EscapeDataString(parameters.ServiceRegion)}"
+                    + $"&ServiceAccount={Uri.EscapeDataString(parameters.ServiceAccount)}"
+                    + $"&CreateTime={Uri.EscapeDataString(parameters.CreateTime)}"
+                    + $"&d={Environment.TickCount}";
+                if (App.LoginRegion == "TW")
+                    url +=
+                        $"&CV={Uri.EscapeDataString(integrity.Cv)}"
+                        + $"&Hash={Uri.EscapeDataString(integrity.Hash)}"
+                        + $"&arch={Uri.EscapeDataString(integrity.Arch)}";
+
+                if (!string.IsNullOrEmpty(referer))
+                    this.Headers.Set("Referer", referer);
+                string response = this.DownloadString(url);
+                string otp = DecryptLegacyOtpEnvelope(response);
+                if (otp != null)
+                    return otp;
+                if (
+                    App.LoginRegion != "TW"
+                    || !TryNextIntegrity(ref integrity, local, ref githubTried)
+                )
+                    return null;
+            }
+        }
+
         private string GetOtpV2(
             string host,
             LaunchHandoff launch,
+            string ticket,
             string service_code,
             string service_region,
             GgmIntegrity integrity,
             string referer
         )
         {
-            string ticket = LaunchData.DecodeLaunchTicket(launch.Data); // 從 m_objData.data 解 LaunchTicket
-            if (string.IsNullOrEmpty(ticket))
-            {
-                this.errmsg = "OTPNoLaunchTicket";
-                return null;
-            }
-
             if (!string.IsNullOrEmpty(referer))
                 this.Headers.Set("Referer", referer);
 

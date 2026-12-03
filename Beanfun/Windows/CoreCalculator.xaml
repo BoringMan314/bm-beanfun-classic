@@ -11,7 +11,7 @@
   SizeToContent="WidthAndHeight"
   ResizeMode="NoResize"
 >
-  <Grid Height="404" Width="654">
+  <Grid x:Name="layoutRoot" Height="404" Width="654">
     <GroupBox
       Header="{DynamicResource PerfectCoreResult}"
       HorizontalAlignment="Left"

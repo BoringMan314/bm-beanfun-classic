@@ -167,7 +167,7 @@ namespace Beanfun.Update
                     return;
                 }
 
-                var match = Regex.Match(release.TagName, @"^v(\d+)\.(\d+)\.(\d+)\.(\d+)$"); // tag 如 v5.9.2.2
+                var match = Regex.Match(release.TagName, @"^v(\d+)\.(\d+)\.(\d+)\.(\d+)$"); // tag 如 v5.9.2.4
                 if (!match.Success)
                 {
                     if (show)

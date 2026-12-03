@@ -17,21 +17,54 @@ namespace Beanfun
             "b50c61a4f93e82d7",
         };
 
-        public static string DecodeLaunchTicket(string data)
+        public sealed class LegacyOtpParams
         {
+            public string Ppppp { get; set; }
+            public string ServiceCode { get; set; }
+            public string ServiceRegion { get; set; }
+            public string ServiceAccount { get; set; }
+            public string CreateTime { get; set; }
+        }
+
+        public static string DecodeLaunchData(string data, out LegacyOtpParams legacy)
+        {
+            legacy = null;
             string plaintext = Decode(data);
             if (plaintext == null)
                 return null;
 
-            string firstSegment = plaintext.Split(';')[0];
-            foreach (string pair in firstSegment.Split('&'))
+            var fields = new System.Collections.Generic.Dictionary<string, string>(
+                System.StringComparer.Ordinal
+            );
+            foreach (string pair in plaintext.Split(';')[0].Split('&'))
             {
-                if (!pair.StartsWith("LaunchTicket=", StringComparison.Ordinal))
+                if (string.IsNullOrEmpty(pair))
                     continue;
-                string ticket = pair.Substring("LaunchTicket=".Length);
-                if (ticket.Length == 64 && IsHex(ticket))
-                    return ticket;
-                return null;
+                int equals = pair.IndexOf('=');
+                if (equals <= 0)
+                    continue;
+                fields[pair.Substring(0, equals)] = pair.Substring(equals + 1);
+            }
+
+            if (fields.TryGetValue("LaunchTicket", out string ticket))
+                return !string.IsNullOrEmpty(ticket) ? ticket : null;
+
+            if (
+                fields.TryGetValue("ppppp", out string ppppp)
+                && fields.TryGetValue("ServiceCode", out string serviceCode)
+                && fields.TryGetValue("ServiceRegion", out string serviceRegion)
+                && fields.TryGetValue("ServiceAccount", out string serviceAccount)
+                && fields.TryGetValue("CreateTime", out string createTime)
+            )
+            {
+                legacy = new LegacyOtpParams
+                {
+                    Ppppp = ppppp,
+                    ServiceCode = serviceCode,
+                    ServiceRegion = serviceRegion,
+                    ServiceAccount = serviceAccount,
+                    CreateTime = createTime,
+                };
             }
             return null;
         }
@@ -67,7 +100,10 @@ namespace Beanfun
                 string plaintext = DecodeWith(rest, selector, tableIndex);
                 if (
                     plaintext != null
-                    && plaintext.IndexOf("LaunchTicket=", StringComparison.Ordinal) >= 0
+                    && (
+                        plaintext.IndexOf("LaunchTicket=", StringComparison.Ordinal) >= 0
+                        || plaintext.IndexOf("ppppp=", StringComparison.Ordinal) >= 0
+                    )
                 )
                     return plaintext; // 錯表只會得到雜訊，不會碰巧出現欄位名
             }
@@ -96,14 +132,5 @@ namespace Beanfun
             return WCDESComp.DecryStrHex(cipherHex, key)?.Trim('\0');
         }
 
-        private static bool IsHex(string s)
-        {
-            foreach (char c in s)
-            {
-                if (!Uri.IsHexDigit(c))
-                    return false;
-            }
-            return true;
-        }
     }
 }

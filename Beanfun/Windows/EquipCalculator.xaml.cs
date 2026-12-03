@@ -42,11 +42,6 @@ namespace Beanfun
                 }
             }
 
-            public bool IsRandom
-            {
-                get { return StatMin == StatMax && AtkMin == AtkMax; }
-            }
-
             public byte RandomType { get; set; }
 
             public ScrollStat(byte stat, byte atk)

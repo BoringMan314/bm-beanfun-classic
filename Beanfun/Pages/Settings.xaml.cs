@@ -289,6 +289,7 @@ namespace Beanfun
             language = cb_Language.SelectedValue.ToString();
             ConfigAppSettings.SetValue("Language", language);
             I18n.LoadLanguage(language);
+            App.MainWnd.loginPage.id_pass.RefreshLocalizedPlaceholders();
         }
     }
 }

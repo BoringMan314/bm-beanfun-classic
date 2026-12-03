@@ -52,7 +52,7 @@ namespace Beanfun
                 Process.Start(
                     new ProcessStartInfo
                     {
-                        FileName = "http://exnormal.com:81/",
+                        FileName = "https://github.com/BoringMan314",
                         UseShellExecute = true,
                     }
                 );
@@ -65,7 +65,7 @@ namespace Beanfun
 
         private void Github_Click(object sender, RoutedEventArgs e)
         {
-            System.Diagnostics.Process.Start( // .NET 8 需 UseShellExecute 才能開網址
+            System.Diagnostics.Process.Start( // 以系統預設瀏覽器開啟網址
                 new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = "https://github.com/BoringMan314/bm-beanfun-classic/issues/new",

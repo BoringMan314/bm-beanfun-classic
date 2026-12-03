@@ -19,7 +19,7 @@ namespace Beanfun
         public string accountAmountLimitNotice;
         bool redirect;
         private const string userAgent =
-            "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/55.0.2883.87 Safari/537.36";
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
         private string LoginToken;
         private string SessionKey;
 
@@ -29,7 +29,7 @@ namespace Beanfun
         private string totpUrl;
         public string advanceCheckUrl;
 
-        public int Timeout { get; set; }
+        private int timeout;
 
         public string WebToken
         {
@@ -48,7 +48,7 @@ namespace Beanfun
             this.webtoken = null;
             this.accountList = new List<ServiceAccount>();
             this.accountAmountLimitNotice = "";
-            this.Timeout = 30 * 1000;
+            this.timeout = 30 * 1000;
         }
 
         public new string DownloadString(string Uri)
@@ -101,7 +101,7 @@ namespace Beanfun
 
             if (webRequest != null)
             {
-                webRequest.Timeout = this.Timeout;
+                webRequest.Timeout = this.timeout;
                 if (this.CookieContainer == null)
                     this.CookieContainer = new CookieContainer();
 

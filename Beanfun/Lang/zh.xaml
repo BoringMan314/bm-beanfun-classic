@@ -34,6 +34,7 @@
 		C1531.1,586,1534.1,518,1535.1,445 M1731.1,477c-13-55-23-124-30-208h168c-6,151-34,268-84,351C1762.1,580,1744.1,532,1731.1,477z</Geometry
   >
   <system:String x:Key="AppName">繽放</system:String>
+  <system:String x:Key="Error">發生錯誤</system:String>
   <system:String x:Key="About">關於</system:String>
   <system:String x:Key="Settings">設定</system:String>
   <system:String x:Key="Minimize">最小化</system:String>
@@ -44,7 +45,7 @@
     >&lt;R&gt;本程式&lt;B&gt;&lt;R Foreground="Red"&gt;不是&lt;/R&gt;遊戲橘子數位科技&lt;/B&gt;開發的官方客戶端程式&lt;L/&gt;&lt;L/&gt;關於遊戲帳號使用第三方的方式登入請再三斟酌並且請確認您下載當前程式的途徑是否安全&lt;L/&gt;&lt;L/&gt;Beanfun 經典 UI — 舊版介面維護分支&lt;L/&gt;&lt;/R&gt;</system:String
   >
   <system:String x:Key="Contact">聯繫開發者</system:String>
-  <system:String x:Key="Email">發送電郵</system:String>
+  <system:String x:Key="Email">開發者頁面</system:String>
   <system:String x:Key="Back">返回</system:String>
   <system:String x:Key="AccountList">帳號選單</system:String>
   <system:String x:Key="GameChange">更換遊戲</system:String>
@@ -94,6 +95,8 @@
   <system:String x:Key="QRCodeLogin">QR Code便利登</system:String>
   <system:String x:Key="AccountNeed">請輸入帳號</system:String>
   <system:String x:Key="PasswordNeed">請輸入密碼</system:String>
+  <system:String x:Key="BackupPasswordTooShort">備份密碼至少需要 8 個字元。</system:String>
+  <system:String x:Key="BackupLegacyUnsupported">此備份格式較舊且不具完整性驗證。請使用舊版程式復原，再更新帳號資料。</system:String>
   <system:String x:Key="DeleteAccount">移除帳號</system:String>
   <system:String x:Key="MsgDeleteAccount"
     >即將移除帳號「{0}」，此操作不可恢復，是否確認要移除？</system:String
@@ -255,6 +258,8 @@
   <system:String x:Key="Recycling">回收楓之谷資料夾空間</system:String>
   <system:String x:Key="MsgRecycling">是否需要回收空間(更新遊戲時請不要使用此功能)？</system:String>
   <system:String x:Key="MsgRecyclingDone">楓之谷資料夾空間回收完成</system:String>
+  <system:String x:Key="MsgRecyclingNoGamePath">尚未指定有效的楓之谷遊戲路徑。請先設定遊戲執行檔後再回收。</system:String>
+  <system:String x:Key="MsgRecyclingFailed">回收失敗，部分資料無法刪除。請關閉遊戲或更新程式後重試。</system:String>
   <system:String x:Key="PlayerReport">外掛檢舉(GM上線核實)</system:String>
   <system:String x:Key="MsgPlayerReport"
     >「新楓之谷」即時檢舉功能需要登入台灣Beanfun帳號，不支援香港Beanfun帳號，您可以自行註冊一個台灣Beanfun帳號用來檢舉。</system:String
@@ -312,7 +317,7 @@
     >網路連線錯誤，請檢查官方網站連線是否正常。</system:String
   >
   <system:String x:Key="GetOtpError">密碼取得失敗。</system:String>
-  <system:String x:Key="InitAccountError">帳號記錄初始化失敗，未知的錯誤。</system:String>
+  <system:String x:Key="InitAccountError">帳號資料無法載入，原始檔案已保留。請到「設定 → 管理帳號 → 備份復原」匯入備份。</system:String>
   <system:String x:Key="LoadDataError"
     >從樂豆官網加載訊息出錯，錯誤訊息：{0}\r\n\r\n\r\n可能有如下原因：\r\n1.樂豆網站暫時維修中無法訪問\r\n2.本機無法直接與樂豆連線\r\n3.如果有用遊戲代理然後瀏覽器能訪問樂豆網站，那麼可能就是代理沒有對本應用進行代理</system:String
   >
@@ -334,6 +339,7 @@
   <system:String x:Key="LoginJsonParseFailed"
     >偵測登入結果失敗，未找到返回的Json訊息。</system:String
   >
+  <system:String x:Key="LoginNoToken">登入頁驗證資訊取得失敗，可能是網站驗證或頁面變更，請稍後重試。</system:String>
   <system:String x:Key="LoginNoViewstate"
     >登入失敗，未找到Viewstate訊息，請檢查網絡連線。</system:String
   >
@@ -370,10 +376,9 @@
   <system:String x:Key="MsgNeedBeanfunAuth"
     >此帳號需透過beanfun! 遊戲授權登入。\r\n請使用beanfun! 遊戲授權登入。</system:String
   >
-  <system:String x:Key="MsgCantFindGame"
-    >無法正確偵測遊戲安裝狀態。請按一下&lt;是&gt;來重新偵測。若未安裝遊戲，請按一下&lt;否&gt;開始下載。</system:String
+  <system:String x:Key="MsgCantFindGame" xml:space="preserve"
+    >無法正確偵測遊戲安裝狀態。&#xA;請按一下&lt;是&gt;來重新偵測。&#xA;若未安裝遊戲，請按一下&lt;否&gt;開始下載。</system:String
   >
-  <system:String x:Key="MsgGamePathHaveWChar">遊戲路徑有中文，可能無法正常運行。</system:String>
   <system:String x:Key="MsgGameAlreadyRun"
     >遊戲已經運行,可能是客戶端問題導致未完全結束程序,是否要結束遊戲?</system:String
   >

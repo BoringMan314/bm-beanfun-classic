@@ -49,6 +49,7 @@
 			s-50,38.8-74.7,69.3v293c0,12.4-4.6,23-13.7,31.7c-9.1,8.8-19.9,13.2-32.2,13.2S3329,915.1,3320.2,906.3z</Geometry
   >
   <system:String x:Key="AppName">Beanfun</system:String>
+  <system:String x:Key="Error">Error</system:String>
   <system:String x:Key="About">About</system:String>
   <system:String x:Key="Settings">Settings</system:String>
   <system:String x:Key="Minimize">Minimize</system:String>
@@ -59,7 +60,7 @@
     >&lt;R&gt;This application is &lt;B&gt;&lt;R Foreground="Red"&gt;NOT&lt;/R&gt; an official client developed by Gamania Digital Entertainment&lt;/B&gt;.&lt;L/&gt;&lt;L/&gt;Please think carefully before using a third-party tool to log in to your game account, and make sure you downloaded this program from a trusted source.&lt;L/&gt;&lt;L/&gt;Beanfun Classic UI — legacy interface maintenance branch&lt;L/&gt;&lt;/R&gt;</system:String
   >
   <system:String x:Key="Contact">Contact Developer</system:String>
-  <system:String x:Key="Email">Send Email</system:String>
+  <system:String x:Key="Email">Developer profile</system:String>
   <system:String x:Key="Back">Back</system:String>
   <system:String x:Key="AccountList">Account List</system:String>
   <system:String x:Key="GameChange">Change Game</system:String>
@@ -111,6 +112,8 @@
   <system:String x:Key="QRCodeLogin">QR Code Login</system:String>
   <system:String x:Key="AccountNeed">Please enter your account</system:String>
   <system:String x:Key="PasswordNeed">Please enter your password</system:String>
+  <system:String x:Key="BackupPasswordTooShort">Backup password must contain at least 8 characters.</system:String>
+  <system:String x:Key="BackupLegacyUnsupported">This backup format is outdated and has no integrity check. Restore it with the previous app version, then update your account data.</system:String>
   <system:String x:Key="DeleteAccount">Remove Account</system:String>
   <system:String x:Key="MsgDeleteAccount"
     >You are about to remove account "{0}". This action cannot be undone. Are you sure?</system:String
@@ -287,6 +290,8 @@
     >Reclaim disk space? (Do not use this while updating the game.)</system:String
   >
   <system:String x:Key="MsgRecyclingDone">MapleStory folder space reclaimed</system:String>
+  <system:String x:Key="MsgRecyclingNoGamePath">No valid MapleStory game path is set. Set the game executable path before reclaiming space.</system:String>
+  <system:String x:Key="MsgRecyclingFailed">Cleanup failed because some items could not be deleted. Close the game or updater and try again.</system:String>
   <system:String x:Key="PlayerReport">Report Cheater (GM verification)</system:String>
   <system:String x:Key="MsgPlayerReport"
     >The MapleStory real-time report feature requires a Taiwan Beanfun account. Hong Kong Beanfun accounts are not supported. You may register a Taiwan Beanfun account for reporting.</system:String
@@ -358,7 +363,7 @@
   >
   <system:String x:Key="GetOtpError">Failed to retrieve password.</system:String>
   <system:String x:Key="InitAccountError"
-    >Account initialization failed. Unknown error.</system:String
+    >Account data could not be loaded. The original file was preserved. Go to Settings → Manage Accounts → Backup Recovery to import a backup.</system:String
   >
   <system:String x:Key="LoadDataError"
     >Error loading data from the official website. Error: {0}\r\n\r\n\r\nPossible reasons:\r\n1. The website is temporarily under maintenance.\r\n2. Your device cannot connect to the website directly.\r\n3. If you are using a game proxy and your browser can access the website, the proxy may not be covering this application.</system:String
@@ -383,6 +388,7 @@
   <system:String x:Key="LoginJsonParseFailed"
     >Failed to detect login result. No JSON response found.</system:String
   >
+  <system:String x:Key="LoginNoToken">Could not read the login page verification token. The site may be showing a challenge or a changed page. Please try again later.</system:String>
   <system:String x:Key="LoginNoViewstate"
     >Login failed. Viewstate not found. Please check your network connection.</system:String
   >
@@ -429,11 +435,8 @@
   <system:String x:Key="MsgNeedBeanfunAuth"
     >This account requires beanfun! game authorization to log in.\r\nPlease use beanfun! game authorization to log in.</system:String
   >
-  <system:String x:Key="MsgCantFindGame"
-    >Unable to detect the game installation. Click &lt;Yes&gt; to re-detect. If the game is not installed, click &lt;No&gt; to start downloading.</system:String
-  >
-  <system:String x:Key="MsgGamePathHaveWChar"
-    >The game path contains non-ASCII characters, which may cause issues.</system:String
+  <system:String x:Key="MsgCantFindGame" xml:space="preserve"
+    >Unable to detect the game installation.&#xA;Click &lt;Yes&gt; to re-detect.&#xA;If the game is not installed, click &lt;No&gt; to start downloading.</system:String
   >
   <system:String x:Key="MsgGameAlreadyRun"
     >The game is already running. It may not have exited properly. Do you want to terminate it?</system:String

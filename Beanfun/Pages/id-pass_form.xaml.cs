@@ -23,7 +23,62 @@ namespace Beanfun
                         tb,
                         System.Windows.Input.InputMethodState.Off
                     );
+                UpdatePasswordPlaceholder();
             };
+        }
+
+        public void RefreshLocalizedPlaceholders()
+        {
+            t_AccountID.ApplyTemplate();
+            if (
+                t_AccountID.Template?.FindName("PART_EditableTextBox", t_AccountID)
+                is TextBox accountTextBox
+            )
+            {
+                accountTextBox.ApplyTemplate();
+                if (
+                    accountTextBox.Template?.FindName("AccountPlaceholder", accountTextBox)
+                    is TextBlock accountPlaceholder
+                )
+                    accountPlaceholder.SetResourceReference(
+                        TextBlock.TextProperty,
+                        "AcountOrEmail"
+                    );
+            }
+
+            t_Password.ApplyTemplate();
+            if (
+                t_Password.Template?.FindName("PasswordPlaceholder", t_Password)
+                is TextBlock passwordPlaceholder
+            )
+                passwordPlaceholder.SetResourceReference(TextBlock.TextProperty, "Password_");
+
+            UpdatePasswordPlaceholder();
+        }
+
+        private void UpdatePasswordPlaceholder()
+        {
+            if (
+                t_Password.Template?.FindName("PasswordPlaceholder", t_Password)
+                is TextBlock passwordPlaceholder
+            )
+                passwordPlaceholder.Visibility =
+                    string.IsNullOrEmpty(t_Password.Password) && !t_Password.IsKeyboardFocused
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+        }
+
+        private void t_Password_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            UpdatePasswordPlaceholder();
+        }
+
+        private void t_Password_FocusChanged(
+            object sender,
+            System.Windows.Input.KeyboardFocusChangedEventArgs e
+        )
+        {
+            UpdatePasswordPlaceholder();
         }
 
         private void checkBox_RememberPWD_Unchecked(object sender, RoutedEventArgs e)

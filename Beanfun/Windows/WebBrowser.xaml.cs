@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Net;
 using System.Windows;
 using Microsoft.Web.WebView2.Core;
@@ -17,10 +16,7 @@ namespace Beanfun
         {
             InitializeComponent();
             _initialUri = uri;
-            Environment.SetEnvironmentVariable(
-                "WEBVIEW2_USER_DATA_FOLDER",
-                Path.GetTempPath() + "\\BeanfunClassic\\WebView2\\"
-            );
+            wb_Main.CreationProperties = WebView2Helper.CreateCreationProperties();
             Loaded += WebBrowser_Loaded;
         }
 
@@ -29,23 +25,6 @@ namespace Beanfun
             Loaded -= WebBrowser_Loaded;
             wb_Main.CoreWebView2InitializationCompleted +=
                 Wb_Main_CoreWebView2InitializationCompleted;
-
-            if (bool.Parse(ConfigAppSettings.GetValue("disableHardwareAcceleration", "false")))
-            {
-                string userDataFolder = Path.Combine(
-                    Path.GetTempPath(),
-                    "BeanfunClassic",
-                    "WebView2"
-                );
-                var options = new CoreWebView2EnvironmentOptions();
-                options.AdditionalBrowserArguments = "--disable-gpu --disable-gpu-compositing";
-                CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(
-                    null,
-                    userDataFolder,
-                    options
-                );
-                await wb_Main.EnsureCoreWebView2Async(env);
-            }
 
             wb_Main.Source = new Uri(_initialUri);
         }

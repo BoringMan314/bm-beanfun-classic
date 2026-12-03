@@ -123,12 +123,17 @@ namespace Beanfun
                 || (string)btnGetOtp.Content == TryFindResource("GettingOtp") as string
             )
                 return;
+            bool copied = false;
             try
             {
                 WindowsAPI.CopyText(t_Password.Text);
+                copied = true;
             }
             catch { }
-            App.MainWnd.ShowOtpCopiedHint(TryFindResource("CopyFinished") as string ?? "Copied");
+            App.MainWnd.ShowOtpCopiedHint(
+                TryFindResource(copied ? "CopyFinished" : "CopyFailed") as string
+                    ?? (copied ? "Copied" : "Copy failed")
+            );
         }
 
         private void btnAddServiceAccount_Click(object sender, RoutedEventArgs e)

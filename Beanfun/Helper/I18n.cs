@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Markup;
 
@@ -10,6 +9,10 @@ namespace Beanfun
 {
     class I18n
     {
+        private static readonly log4net.ILog log = log4net.LogManager.GetLogger(
+            typeof(I18n)
+        );
+
         public static string CultureName { get; set; }
         public static List<string> CultureArray { get; } = new List<string>();
 
@@ -20,9 +23,15 @@ namespace Beanfun
                 currentCultureInfo = CultureInfo.CurrentUICulture;
             else
             {
-                currentCultureInfo = CultureInfo.GetCultureInfo(lang);
-                if (currentCultureInfo == null)
+                try
+                {
+                    currentCultureInfo = CultureInfo.GetCultureInfo(lang);
+                }
+                catch (CultureNotFoundException ex)
+                {
+                    log.Warn($"Unsupported language '{lang}'; using system language.", ex);
                     currentCultureInfo = CultureInfo.CurrentUICulture;
+                }
             }
 
             CultureName = currentCultureInfo.Name;
@@ -42,38 +51,51 @@ namespace Beanfun
             if (defaultDict != null)
                 Application.Current.Resources.MergedDictionaries.Add(defaultDict);
 
-            try
+            var langDir = Path.Combine(AppContext.BaseDirectory, @"Lang\");
+            string assemblyName = typeof(App).Assembly.GetName().Name;
+            foreach (string cultureName in CultureArray)
             {
-                var langDir = Path.Combine(AppContext.BaseDirectory, @"Lang\");
-
                 ResourceDictionary dictionary = null;
-                string langPath = null;
-                string langUri = null;
-                foreach (string cultureName in CultureArray)
+                string langPath = Path.Combine(langDir, cultureName + ".xaml");
+                try
                 {
-                    langPath = Path.Combine(langDir, cultureName + ".xaml");
                     if (File.Exists(langPath))
-                        dictionary =
-                            XamlReader.Load(new FileStream(langPath, FileMode.Open))
-                            as ResourceDictionary;
-                    else if (!cultureName.ToUpper().Equals("ZH"))
                     {
-                        langUri = $@"/Beanfun;Component/Lang/{cultureName}.xaml";
-                        try
+                        using (FileStream stream = File.OpenRead(langPath))
                         {
-                            dictionary = new ResourceDictionary
-                            {
-                                Source = new Uri(langUri, UriKind.Relative),
-                            };
+                            dictionary = XamlReader.Load(stream) as ResourceDictionary;
                         }
-                        catch { }
                     }
-
-                    if (dictionary != null)
-                        Application.Current.Resources.MergedDictionaries.Add(dictionary);
                 }
+                catch (Exception ex)
+                {
+                    log.Warn($"Failed to load language file '{langPath}'.", ex);
+                }
+
+                if (
+                    dictionary == null
+                    && !cultureName.Equals("zh", StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    try
+                    {
+                        dictionary = new ResourceDictionary
+                        {
+                            Source = new Uri(
+                                $@"/{assemblyName};component/Lang/{cultureName}.xaml",
+                                UriKind.Relative
+                            ),
+                        };
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Debug($"No embedded language dictionary for '{cultureName}'.", ex);
+                    }
+                }
+
+                if (dictionary != null)
+                    Application.Current.Resources.MergedDictionaries.Add(dictionary);
             }
-            catch { }
 
             if (Application.Current.Resources.MergedDictionaries.Count <= 0)
                 throw new Exception("No language file.");

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace Beanfun
@@ -120,108 +122,134 @@ namespace Beanfun
             }
         }
 
-        private void btn_Calculator_Click(object sender, RoutedEventArgs e)
+        private async void btn_Calculator_Click(object sender, RoutedEventArgs e)
         {
             btn_Calculator.IsEnabled = false;
             int must_count = this.mustCoreCount();
-            List<List<CoreItem>> result = new List<List<CoreItem>>();
-            int size = CoreItems.Count;
-            bool[] zero = new bool[size];
-            for (int i = 0; i < size; i++)
+            CoreItem[] items = CoreItems.ToArray();
+            string[] skills = MustSkills.ToArray();
+
+            layoutRoot.IsEnabled = false;
+            try
             {
-                zero[i] = i < must_count;
+                List<List<CoreItem>> result = await Task.Run(
+                    () => FindPerfectCores(items, skills, must_count)
+                );
+                if (result.Count <= 0)
+                {
+                    t_Result.Text =
+                        (TryFindResource("NotFindPerfectCore") as string) + "\r\nBy:LinTx";
+                }
+                else
+                {
+                    string r = "";
+                    for (int i = 0; i < result.Count; i++)
+                    {
+                        List<CoreItem> group = result[i];
+                        r += string.Format(TryFindResource("CoreGroup") as string, i + 1) + "\r\n";
+                        foreach (CoreItem item in group)
+                        {
+                            r = r + item.ToString() + "\r\n";
+                        }
+                        r = r + "\r\n";
+                    }
+                    r = r + "By:LinTx";
+                    t_Result.Text = r;
+                }
             }
-            for (; ; )
+            catch (Exception ex)
             {
-                List<CoreItem> sub = new List<CoreItem>();
-                Dictionary<string, bool> keys = new Dictionary<string, bool>();
-                int index = -1;
-                bool per1 = false;
-                int leftCount = -1;
-                for (int i = 0; i < size; i++)
+                this.errorMessage(ex.Message);
+            }
+            finally
+            {
+                layoutRoot.IsEnabled = true;
+                btn_Calculator.IsEnabled = true;
+            }
+        }
+
+        private static List<List<CoreItem>> FindPerfectCores(
+            CoreItem[] items,
+            string[] skills,
+            int mustCount
+        )
+        {
+            List<List<CoreItem>> result = new List<List<CoreItem>>();
+            if (items.Length < mustCount)
+                return result;
+
+            HashSet<string> distinctMains = new HashSet<string>();
+            foreach (CoreItem item in items)
+                distinctMains.Add(item.skill1);
+            if (distinctMains.Count < mustCount)
+                return result;
+
+            bool[,] covers = new bool[items.Length, skills.Length];
+            int[,] prefixes = new int[items.Length + 1, skills.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                for (int skillIndex = 0; skillIndex < skills.Length; skillIndex++)
                 {
-                    if (zero[i])
-                    {
-                        CoreItem item = CoreItems[i];
-                        if (!keys.ContainsKey(item.skill1))
-                        {
-                            keys[item.skill1] = true;
-                            sub.Add(item);
-                        }
-                    }
-                    if (index == -1)
-                    {
-                        if (per1 && !zero[i])
-                        {
-                            zero[i] = true;
-                            index = i;
-                        }
-                        else
-                        {
-                            per1 = zero[i];
-                            if (per1)
-                                leftCount++;
-                        }
-                    }
+                    covers[i, skillIndex] =
+                        items[i].skill1 == skills[skillIndex]
+                        || items[i].skill2 == skills[skillIndex]
+                        || items[i].skill3 == skills[skillIndex];
+                    prefixes[i + 1, skillIndex] =
+                        prefixes[i, skillIndex] + (covers[i, skillIndex] ? 1 : 0);
                 }
-                for (int i = 0; i < index; i++)
+            }
+
+            int[] counts = new int[skills.Length];
+            HashSet<string> usedMains = new HashSet<string>();
+            List<int> chosen = new List<int>(mustCount);
+
+            Action<int, int> visit = null;
+            visit = (limit, remaining) =>
+            {
+                if (limit < remaining)
+                    return;
+                for (int skillIndex = 0; skillIndex < skills.Length; skillIndex++)
                 {
-                    zero[i] = i < leftCount;
+                    if (
+                        counts[skillIndex]
+                            + Math.Min(remaining, prefixes[limit, skillIndex])
+                        < 2
+                    )
+                        return;
                 }
-                if (sub.Count == must_count)
+                if (remaining == 0)
                 {
-                    Dictionary<string, int> temp = new Dictionary<string, int>();
-                    foreach (string skill in MustSkills)
-                    {
-                        foreach (CoreItem item in sub)
-                        {
-                            if (
-                                skill == item.skill1
-                                || skill == item.skill2
-                                || skill == item.skill3
-                            )
-                            {
-                                temp[skill] = temp.ContainsKey(skill) ? temp[skill] + 1 : 1;
-                            }
-                        }
-                    }
-                    bool isPerfect = true;
-                    foreach (string skill in MustSkills)
-                    {
-                        if (!temp.ContainsKey(skill) || temp[skill] < 2)
-                        {
-                            isPerfect = false;
-                            break;
-                        }
-                    }
-                    if (isPerfect)
-                        result.Add(sub);
+                    List<CoreItem> group = new List<CoreItem>(chosen.Count);
+                    for (int i = chosen.Count - 1; i >= 0; i--)
+                        group.Add(items[chosen[i]]);
+                    result.Add(group);
+                    return;
                 }
 
-                if (index == -1)
-                    break;
-            }
-            if (result.Count <= 0)
-            {
-                t_Result.Text = (TryFindResource("NotFindPerfectCore") as string) + "\r\nBy:LinTx";
-            }
-            else
-            {
-                string r = "";
-                for (int i = 0; i < result.Count; i++)
+                for (int index = remaining - 1; index < limit; index++)
                 {
-                    List<CoreItem> items = result[i];
-                    r += string.Format(TryFindResource("CoreGroup") as string, i + 1) + "\r\n";
-                    foreach (CoreItem item in items)
+                    CoreItem item = items[index];
+                    if (!usedMains.Add(item.skill1))
+                        continue;
+                    chosen.Add(index);
+                    for (int skillIndex = 0; skillIndex < skills.Length; skillIndex++)
                     {
-                        r = r + item.ToString() + "\r\n";
+                        if (covers[index, skillIndex])
+                            counts[skillIndex]++;
                     }
-                    r = r + "\r\n";
+                    visit(index, remaining - 1);
+                    for (int skillIndex = 0; skillIndex < skills.Length; skillIndex++)
+                    {
+                        if (covers[index, skillIndex])
+                            counts[skillIndex]--;
+                    }
+                    chosen.RemoveAt(chosen.Count - 1);
+                    usedMains.Remove(item.skill1);
                 }
-                r = r + "By:LinTx";
-                t_Result.Text = r;
-            }
-            btn_Calculator.IsEnabled = true;
+            };
+
+            visit(items.Length, mustCount);
+            return result;
         }
 
         private int mustCoreCount()

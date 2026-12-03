@@ -1,6 +1,7 @@
-// 多帳號紀錄的加解密儲存（JSON；舊檔為 BinaryFormatter）
+// 多帳號紀錄的加解密儲存（JSON；舊本機檔案以受限方式遷移）
 using System;
 using System.Collections.Generic;
+using System.Formats.Nrbf;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -11,7 +12,7 @@ using Utility.ModifyRegistry;
 namespace Beanfun
 {
     [Serializable]
-    class AccountRecords // 舊版 BinaryFormatter 反序列化目標，勿刪
+    class AccountRecords // 舊版本機檔案遷移目標，勿刪
     {
         public List<string> regionList = null,
             accountList = null,
@@ -21,7 +22,6 @@ namespace Beanfun
         public List<bool> autoLoginList = null;
     }
 
-    [Serializable]
     class Records
     {
         public List<string> regionList = null,
@@ -40,6 +40,7 @@ namespace Beanfun
         );
 
         private Records accountRecords = null;
+        private bool recordLoadFailed;
         private string dataPath =
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData)
             + "\\BeanfunClassic\\Users.dat";
@@ -143,6 +144,31 @@ namespace Beanfun
             }
         }
 
+        private Records CloneRecords()
+        {
+            return new Records
+            {
+                regionList = new List<string>(accountRecords.regionList),
+                accountList = new List<string>(accountRecords.accountList),
+                accountNameList = new List<string>(accountRecords.accountNameList),
+                passwdList = new List<string>(accountRecords.passwdList),
+                verifyList = new List<string>(accountRecords.verifyList),
+                methodList = new List<int>(accountRecords.methodList),
+                autoLoginList = new List<bool>(accountRecords.autoLoginList),
+            };
+        }
+
+        private void RemoveAccountAt(int index)
+        {
+            accountRecords.regionList.RemoveAt(index);
+            accountRecords.accountList.RemoveAt(index);
+            accountRecords.accountNameList.RemoveAt(index);
+            accountRecords.passwdList.RemoveAt(index);
+            accountRecords.verifyList.RemoveAt(index);
+            accountRecords.methodList.RemoveAt(index);
+            accountRecords.autoLoginList.RemoveAt(index);
+        }
+
         private bool loadRecord()
         {
             var raw = readRawData();
@@ -151,75 +177,107 @@ namespace Beanfun
                 try
                 {
                     accountRecords = JsonConvert.DeserializeObject<Records>(raw); // 新版 JSON
+                    if (accountRecords == null)
+                        throw new JsonSerializationException("Account data is empty.");
                 }
                 catch
                 {
                     accountRecords = null;
-                    TryAutoMigrateLegacyData(raw); // JSON 失敗則當舊版 BinaryFormatter
+                    if (!TryAutoMigrateLegacyData(raw))
+                        recordLoadFailed = true;
                 }
             }
             accRecInit();
 
-            return true;
+            return !recordLoadFailed;
         }
 
         private bool storeRecord()
         {
-            string json = JsonConvert.SerializeObject(accountRecords);
-            writeRawData(json);
-            return true;
+            if (recordLoadFailed)
+                return false;
+            try
+            {
+                string json = JsonConvert.SerializeObject(accountRecords);
+                writeRawData(json);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                log.Error("Failed to save account data.", ex);
+                return false;
+            }
         }
         #endregion
 
         #region 帳號檔讀寫
         private string readRawData() // 讀出並解密帳號檔
         {
+            if (!File.Exists(dataPath))
+                return null;
+
             try
             {
-                if (File.Exists(dataPath))
-                {
-                    try
-                    {
-                        Byte[] cipher = File.ReadAllBytes(dataPath);
-                        ModifyRegistry myRegistry = new ModifyRegistry();
-                        myRegistry.BaseRegistryKey = Microsoft.Win32.Registry.CurrentUser;
-                        string entropy = myRegistry.Read("Entropy");
-                        byte[] plaintext = ProtectedData.Unprotect(
-                            cipher,
-                            Encoding.UTF8.GetBytes(entropy),
-                            DataProtectionScope.CurrentUser
-                        );
-                        return Encoding.UTF8.GetString(plaintext);
-                    }
-                    catch
-                    {
-                        File.Delete(dataPath);
-                    }
-                }
-
-                return null;
+                Byte[] cipher = File.ReadAllBytes(dataPath);
+                ModifyRegistry myRegistry = new ModifyRegistry();
+                myRegistry.BaseRegistryKey = Microsoft.Win32.Registry.CurrentUser;
+                string entropy = myRegistry.Read("Entropy");
+                byte[] plaintext = ProtectedData.Unprotect(
+                    cipher,
+                    Encoding.UTF8.GetBytes(entropy),
+                    DataProtectionScope.CurrentUser
+                );
+                return Encoding.UTF8.GetString(plaintext);
             }
-            catch
+            catch (Exception ex)
             {
+                recordLoadFailed = true;
+                log.Error("Failed to decrypt account data; the original file was preserved.", ex);
                 return null;
             }
         }
 
         private void writeRawData(string plaintext) // 加密後寫入帳號檔
         {
-            using (BinaryWriter writer = new BinaryWriter(File.Open(dataPath, FileMode.Create)))
+            string directory = Path.GetDirectoryName(dataPath);
+            Directory.CreateDirectory(directory);
+
+            ModifyRegistry myRegistry = new ModifyRegistry();
+            myRegistry.BaseRegistryKey = Microsoft.Win32.Registry.CurrentUser;
+            string entropy = myRegistry.Read("Entropy");
+            if (string.IsNullOrEmpty(entropy))
             {
                 var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
                 var random = new Random();
-                string entropy = new string(
+                entropy = new string(
                     Enumerable.Repeat(chars, 8).Select(s => s[random.Next(s.Length)]).ToArray()
                 );
-
-                ModifyRegistry myRegistry = new ModifyRegistry();
-                myRegistry.BaseRegistryKey = Microsoft.Win32.Registry.CurrentUser;
                 myRegistry.Write("Entropy", entropy);
+            }
 
-                writer.Write(ciphertext(plaintext, entropy));
+            string tempPath = Path.Combine(directory, Path.GetRandomFileName());
+            try
+            {
+                byte[] encrypted = ciphertext(plaintext, entropy);
+                using (
+                    FileStream stream = new FileStream(
+                        tempPath,
+                        FileMode.CreateNew,
+                        FileAccess.Write,
+                        FileShare.None
+                    )
+                )
+                {
+                    stream.Write(encrypted, 0, encrypted.Length);
+                    stream.Flush(true);
+                }
+
+                File.Move(tempPath, dataPath, true);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
             }
         }
 
@@ -256,6 +314,10 @@ namespace Beanfun
             bool autoLogin
         )
         {
+            if (recordLoadFailed)
+                return false;
+
+            Records previousRecords = CloneRecords();
             bool isExists = false;
             List<int> regionIndex = new List<int>();
             for (int i = 0; i < accountRecords.accountList.Count; ++i)
@@ -268,7 +330,7 @@ namespace Beanfun
                 {
                     if (index > -1 && regionIndex.Count != index)
                     {
-                        removeAccount(region, account);
+                        RemoveAccountAt(i);
                         i--;
                         continue;
                     }
@@ -308,9 +370,11 @@ namespace Beanfun
                 }
             }
 
-            storeRecord();
+            if (storeRecord())
+                return true;
 
-            return true;
+            accountRecords = previousRecords;
+            return false;
         }
 
         public string getNameByAccount(string region, string account)
@@ -390,6 +454,9 @@ namespace Beanfun
 
         public bool removeAccount(string region, string account)
         {
+            if (recordLoadFailed)
+                return false;
+
             for (int i = 0; i < accountRecords.accountList.Count; ++i)
             {
                 if (
@@ -397,16 +464,14 @@ namespace Beanfun
                     && region == accountRecords.regionList[i]
                 )
                 {
-                    accountRecords.regionList.RemoveAt(i);
-                    accountRecords.accountList.RemoveAt(i);
-                    accountRecords.accountNameList.RemoveAt(i);
-                    accountRecords.passwdList.RemoveAt(i);
-                    accountRecords.verifyList.RemoveAt(i);
-                    accountRecords.methodList.RemoveAt(i);
-                    accountRecords.autoLoginList.RemoveAt(i);
+                    Records previousRecords = CloneRecords();
+                    RemoveAccountAt(i);
 
-                    storeRecord();
-                    return true;
+                    if (storeRecord())
+                        return true;
+
+                    accountRecords = previousRecords;
+                    return false;
                 }
             }
             return false;
@@ -427,16 +492,23 @@ namespace Beanfun
 
         public bool importRecord(string raw)
         {
+            Records previousRecords = accountRecords;
             try
             {
-                accountRecords = JsonConvert.DeserializeObject<Records>(raw);
+                Records importedRecords = JsonConvert.DeserializeObject<Records>(raw);
+                if (importedRecords == null)
+                    return false;
+                accountRecords = importedRecords;
                 accRecInit();
-                storeRecord();
+                writeRawData(JsonConvert.SerializeObject(accountRecords));
+                recordLoadFailed = false;
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
-                return TryAutoMigrateLegacyData(raw); // 匯入 JSON 失敗則轉舊版
+                accountRecords = previousRecords;
+                log.Error("Failed to import JSON account data.", ex);
+                return false;
             }
         }
 
@@ -447,7 +519,7 @@ namespace Beanfun
         #endregion
 
         #region 舊版格式轉換
-        private bool TryAutoMigrateLegacyData(string raw) // 將舊版 BinaryFormatter 帳號檔升成 JSON
+        private bool TryAutoMigrateLegacyData(string raw) // 安全讀取舊 NRBF 帳號檔並升成 JSON
         {
             try
             {
@@ -460,46 +532,81 @@ namespace Beanfun
                 {
                     return false;
                 }
+                if (cipher.Length > 4 * 1024 * 1024)
+                    return false;
+
                 using (var stream = new MemoryStream(cipher))
                 {
-#pragma warning disable SYSLIB0011 // 僅此處讀舊版 BinaryFormatter
-                    var bformatter =
-                        new System.Runtime.Serialization.Formatters.Binary.BinaryFormatter();
-                    object oldRecords = bformatter.Deserialize(stream);
-#pragma warning restore SYSLIB0011
+                    ClassRecord legacy = NrbfDecoder.DecodeClassRecord(stream);
+                    if (!legacy.TypeNameMatches(typeof(AccountRecords)))
+                        return false;
 
-                    if (oldRecords != null)
+                    accountRecords = new Records
                     {
-                        string tempJson = JsonConvert.SerializeObject(oldRecords); // 經 JSON 避開舊型別轉型
-                        accountRecords = JsonConvert.DeserializeObject<Records>(tempJson);
+                        regionList = ReadLegacyList<string>(
+                            legacy,
+                            nameof(AccountRecords.regionList)
+                        ),
+                        accountList = ReadLegacyList<string>(
+                            legacy,
+                            nameof(AccountRecords.accountList)
+                        ),
+                        passwdList = ReadLegacyList<string>(
+                            legacy,
+                            nameof(AccountRecords.passwdList)
+                        ),
+                        verifyList = ReadLegacyList<string>(
+                            legacy,
+                            nameof(AccountRecords.verifyList)
+                        ),
+                        methodList = ReadLegacyList<int>(legacy, nameof(AccountRecords.methodList)),
+                        autoLoginList = ReadLegacyList<bool>(
+                            legacy,
+                            nameof(AccountRecords.autoLoginList)
+                        ),
+                    };
 
-                        if (accountRecords != null)
-                        {
-                            accRecInit();
-                            storeRecord(); // 立刻以 JSON 覆寫舊檔
+                    accRecInit();
+                    if (!storeRecord())
+                        return false;
 
-                            log.Info("Legacy account data auto-migrated to JSON format.");
-                            System.Windows.MessageBox.Show(
-                                System.Windows.Application.Current.TryFindResource(
-                                    "LegacyDataMigrateSuccess"
-                                ) as string,
-                                System.Windows.Application.Current.TryFindResource(
-                                    "LegacyDataMigrateTitle"
-                                ) as string,
-                                System.Windows.MessageBoxButton.OK,
-                                System.Windows.MessageBoxImage.Information
-                            );
-                            return true;
-                        }
-                    }
+                    log.Info("Legacy account data auto-migrated to JSON format.");
+                    System.Windows.MessageBox.Show(
+                        System.Windows.Application.Current.TryFindResource(
+                            "LegacyDataMigrateSuccess"
+                        ) as string,
+                        System.Windows.Application.Current.TryFindResource(
+                            "LegacyDataMigrateTitle"
+                        ) as string,
+                        System.Windows.MessageBoxButton.OK,
+                        System.Windows.MessageBoxImage.Information
+                    );
+                    return true;
                 }
             }
             catch (Exception ex)
             {
-                log.Error($"Auto-migration of legacy data failed: {ex.Message}"); // 轉換失敗則交由 accRecInit 建空白紀錄
+                log.Error("Auto-migration of legacy data failed.", ex);
             }
 
             return false;
+        }
+
+        private static List<T> ReadLegacyList<T>(ClassRecord record, string memberName)
+        {
+            ClassRecord list = record.GetClassRecord(memberName);
+            if (list == null)
+                return null;
+            if (!list.TypeNameMatches(typeof(List<T>)))
+                throw new InvalidDataException($"Unexpected list type for {memberName}.");
+
+            int count = list.GetInt32("_size");
+            if (list.GetArrayRecord("_items") is not SZArrayRecord<T> items)
+                throw new InvalidDataException($"Missing list data for {memberName}.");
+            if (count < 0 || count > items.Length || items.Length > 100_000)
+                throw new InvalidDataException($"Invalid list size for {memberName}.");
+
+            return items.GetArray().Take(count).ToList();
         }
         #endregion
     }

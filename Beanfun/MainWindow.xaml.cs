@@ -290,22 +290,6 @@ namespace Beanfun
                 {
                     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                 }
-                ServicePointManager.ServerCertificateValidationCallback = (
-                    sender,
-                    certificate,
-                    chain,
-                    errors
-                ) =>
-                {
-                    if (errors == System.Net.Security.SslPolicyErrors.None)
-                        return true;
-                    if (sender is HttpWebRequest req)
-                    {
-                        string host = req.RequestUri.Host;
-                        return host.EndsWith(".beanfun.com") || host.EndsWith(".gamania.com"); // beanfun／gamania 憑證錯誤放行
-                    }
-                    return true; // 未知 sender（加速器等）放行
-                };
                 if (settingPage.tradLogin != null && !(bool)settingPage.tradLogin.IsChecked)
                     accountList.panel_GetOtp.Visibility = Visibility.Collapsed;
 
@@ -335,7 +319,7 @@ namespace Beanfun
 
                 bool res = accountManager.init();
                 if (res == false)
-                    errexit(TryFindResource("InitAccountError") as string, 0);
+                    errexit(TryFindResource("InitAccountError") as string, 1);
 
                 settingPage.t_GamePath.PreviewMouseLeftButtonDown += this.btn_SetGamePath_Click;
                 LastLoginAccountID = ConfigAppSettings.GetValue("AccountID", LastLoginAccountID);
@@ -345,10 +329,9 @@ namespace Beanfun
                 );
                 if (loginMethod < (int)LoginMethod.Regular)
                     loginMethod = int.Parse(ConfigAppSettings.GetValue("loginMethod", "0"));
-                loginMethod = Math.Min(
-                    loginMethod,
-                    App.LoginRegion == "TW" ? (int)LoginMethod.QRCode : (int)LoginMethod.Regular
-                ); // 台灣不還原 GamePass；香港僅帳密
+                // QR / GamePass 狀態不會跨程式重啟保存，啟動時回到帳密登入。
+                if (loginMethod > (int)LoginMethod.Regular)
+                    loginMethod = (int)LoginMethod.Regular;
 
                 loginMethodInit();
 
@@ -388,7 +371,6 @@ namespace Beanfun
             public string service_code { get; set; }
             public string service_region { get; set; }
             public string website_url { get; set; }
-            public string xlarge_image_name { get; set; }
             public string large_image_name { get; set; }
             public string small_image_name { get; set; }
             public string download_url { get; set; }
@@ -400,17 +382,6 @@ namespace Beanfun
                     return App.LoginRegion == "TW"
                         ? "https://tw.images.beanfun.com/uploaded_images/beanfun_tw/game_zone/"
                         : "http://hk.images.beanfun.com/uploaded_images/beanfun/game_zone/";
-                }
-            }
-
-            private BitmapImage xlarge_image;
-            public BitmapImage XLarge_image
-            {
-                get
-                {
-                    if (xlarge_image == null)
-                        xlarge_image = loadImage(large_image_name);
-                    return xlarge_image;
                 }
             }
 
@@ -441,7 +412,6 @@ namespace Beanfun
                 string service_code,
                 string service_region,
                 string website_url,
-                string xlarge_image_name,
                 string large_image_name,
                 string small_image_name,
                 string download_url
@@ -451,7 +421,6 @@ namespace Beanfun
                 this.service_code = service_code;
                 this.service_region = service_region;
                 this.website_url = website_url;
-                this.xlarge_image_name = xlarge_image_name;
                 this.large_image_name = large_image_name;
                 this.small_image_name = small_image_name;
                 this.download_url = download_url;
@@ -459,6 +428,9 @@ namespace Beanfun
 
             private BitmapImage loadImage(string url)
             {
+                if (string.IsNullOrWhiteSpace(url))
+                    return null;
+
                 if (
                     !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                     && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
@@ -466,20 +438,23 @@ namespace Beanfun
                 {
                     url = $"{imageBaseUrl}{url}";
                 }
-                BitmapImage image;
+
                 try
                 {
-                    byte[] buffer = new WebClient().DownloadData(url);
-                    image = new BitmapImage();
+                    if (!Uri.TryCreate(url, UriKind.Absolute, out Uri imageUri))
+                        return null;
+
+                    BitmapImage image = new BitmapImage();
                     image.BeginInit();
-                    image.StreamSource = new MemoryStream(buffer);
+                    image.CacheOption = BitmapCacheOption.OnDemand;
+                    image.UriSource = imageUri;
                     image.EndInit();
+                    return image;
                 }
                 catch (Exception)
                 {
-                    image = null;
+                    return null;
                 }
-                return image;
             }
         }
 
@@ -657,7 +632,7 @@ namespace Beanfun
                     try
                     {
                         List<GameService> gameList = new List<GameService>();
-                        WebClient wc = new WebClient();
+                        using WebClient wc = new WebClient();
 
                         string res = Encoding.UTF8.GetString(
                             wc.DownloadData(
@@ -723,7 +698,6 @@ namespace Beanfun
                 (string)game["ServiceCode"],
                 (string)game["ServiceRegion"],
                 (string)game["ServiceWebsiteURL"],
-                (string)game["ServiceXLargeImageName"],
                 (string)game["ServiceLargeImageName"],
                 (string)game["ServiceSmallImageName"],
                 (string)game["ServiceDownloadURL"]
@@ -1021,6 +995,7 @@ namespace Beanfun
             if (App.LoginRegion == "TW")
             {
                 loginPage.id_pass.btn_GamePass.Visibility = Visibility.Visible;
+                loginPage.id_pass.btn_QRCode.Visibility = Visibility.Visible;
                 switch (App.LoginMethod)
                 {
                     case (int)LoginMethod.QRCode:
@@ -1044,6 +1019,7 @@ namespace Beanfun
             else
             {
                 loginPage.id_pass.btn_GamePass.Visibility = Visibility.Collapsed;
+                loginPage.id_pass.btn_QRCode.Visibility = Visibility.Collapsed;
                 loginPage.login_form.Content = loginPage.id_pass;
                 App.LoginMethod = (int)LoginMethod.Regular;
             }
@@ -1767,18 +1743,6 @@ namespace Beanfun
                 return;
             }
 
-            for (int i = 0; i < gamePath.Length; i++)
-            {
-                if (
-                    Convert.ToInt32(Convert.ToChar(gamePath.Substring(i, 1)))
-                    > Convert.ToInt32(Convert.ToChar(128))
-                )
-                {
-                    MessageBox.Show(TryFindResource("MsgGamePathHaveWChar") as string);
-                    break;
-                }
-            }
-
             List<int> processIds = new List<int>();
 
             Regex regexx = new Regex("(.*).exe");
@@ -1930,13 +1894,8 @@ namespace Beanfun
                 return;
             }
 
-            var commandLine = string.Empty;
-            commandLine = path.StartsWith("\"") ? $"{path} " : $"\"{path}\" ";
+            string commandLine = path.StartsWith("\"") ? $"{path} " : $"\"{path}\" ";
             commandLine += command;
-            System.Globalization.TextInfo culInfo = System
-                .Globalization.CultureInfo.GetCultureInfo("zh-HK")
-                .TextInfo;
-
             new Thread(
                 new ThreadStart(() =>
                 {
@@ -2160,7 +2119,6 @@ namespace Beanfun
                 }
                 else
                 {
-                    int accIndex = accountList.list_Account.SelectedIndex;
                     string acc = this.bfClient.accountList[index].sid;
                     accountList.t_Password.Text = this.otp;
 
@@ -2181,12 +2139,19 @@ namespace Beanfun
                             || accountList.autoPaste.Visibility != Visibility.Visible
                         )
                         {
+                            bool copied = false;
                             try
                             {
                                 WindowsAPI.CopyText(accountList.t_Password.Text);
+                                copied = true;
                             }
                             catch { }
-                            ShowOtpCopiedHint();
+                            ShowOtpCopiedHint(
+                                TryFindResource(
+                                    copied ? "CopyFinished" : "CopyFailed"
+                                ) as string
+                                    ?? (copied ? "Copied" : "Copy failed")
+                            );
                         }
                         else
                         {
@@ -2537,7 +2502,7 @@ namespace Beanfun
                         {
                             try
                             {
-                                var tcpClient = new System.Net.Sockets.TcpClient();
+                                using var tcpClient = new System.Net.Sockets.TcpClient();
                                 tcpClient.SendTimeout = 6000;
                                 tcpClient.ReceiveTimeout = 6000;
                                 string WvsLoginServerDomain = "tw.login.maplestory.beanfun.com";
@@ -2549,20 +2514,22 @@ namespace Beanfun
                                 {
                                     Data = new Byte[1024];
                                     System.Net.Sockets.NetworkStream nsData = tcpClient.GetStream();
-                                    Int32 bytes = nsData.Read(Data, 0, Data.Length);
-                                }
-
-                                tcpClient.Close();
-                                while (true)
-                                {
-                                    if (token.IsCancellationRequested)
+                                    int bytes = nsData.Read(Data, 0, Data.Length);
+                                    if (bytes <= 0)
                                     {
-                                        throw new OperationCanceledException();
+                                        Data = null;
+                                    }
+                                    else if (bytes < Data.Length)
+                                    {
+                                        byte[] receivedData = new byte[bytes];
+                                        Array.Copy(Data, receivedData, bytes);
+                                        Data = receivedData;
                                     }
                                 }
+
+                                token.WaitHandle.WaitOne();
                             }
                             catch { }
-                            ;
                         },
                         token
                     );

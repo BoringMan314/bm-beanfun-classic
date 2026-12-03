@@ -26,15 +26,15 @@
 1. 前往 **[最新發行版 (Releases)](https://github.com/BoringMan314/bm-beanfun-classic/releases/latest)** 下載最新的 `BeanfunClassic.exe`。
 2. 下載後放在任意全英文路徑的資料夾，直接運行即可。
 
-> 💡 **運作原理說明：** 啟動遊戲時，程式會在當前資料夾釋放 `LRProc.dll` 和 `LRHookx32.dll` 或 `LRHookx64.dll` 文件。
-> * `LRProc.dll` - 將 Hook dll 載入到遊戲中
+> 💡 **運作原理說明：** 啟動遊戲時，程式會在當前資料夾釋放 `LRProc.exe` 和 `LRHookx32.dll` 或 `LRHookx64.dll` 文件。
+> * `LRProc.exe` - 將 Hook dll 載入到遊戲中
 > * `LRHookx32.dll` 或 `LRHookx64.dll` - 區域模擬元件
 
 ---
 
 ## 技術棧 (Built With)
 
-* **[.NET 8](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)** - 目標框架（Self-contained，使用者不需另外安裝 Runtime）
+* **[.NET 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)** - 目標框架（Self-contained，使用者不需另外安裝 Runtime）
 * **[ini-parser-netstandard](https://github.com/lukazh/ini-parser-standard)** - ini 設定檔元件
 * **[log4net](https://logging.apache.org/log4net/)** - 日誌記錄元件
 * **[Newtonsoft.Json](https://www.newtonsoft.com/json)** - JSON 解析元件
@@ -71,18 +71,18 @@
 
 ### 發佈流程 (CI/CD)
 
-本專案版號採手動指定，目前固定為 `5.9.2.2`。如需改版，請先更新 `Beanfun/Properties/AssemblyInfo.cs` 與 `.github/workflows/build-and-release.yml` 內的版本值，再至 GitHub 的 [Actions 頁面](../../actions/workflows/build-and-release.yml) 手動觸發 **Build and Release** workflow。
+本專案版號採手動指定，目前固定為 `5.9.2.4`。如需改版，請先同步更新 `Beanfun/Properties/AssemblyInfo.cs` 與 `.github/workflows/build-and-release.yml` 內的版本值，再至 GitHub 的 [Actions 頁面](../../actions/workflows/build-and-release.yml) 手動觸發 **Build and Release** workflow。
 
 #### 發佈參數說明
 
 | 參數 | 說明 | 預設值 |
 |------|------|--------|
 | `release_type` | `release`（正式版）或 `prerelease`（測試版） | `prerelease` |
-| `release_name` | 自訂發佈名稱（留空使用 `v5.9.2.2`） | 空 |
+| `release_name` | 自訂發佈名稱（留空使用 `v5.9.2.4`） | 空 |
 
 #### 版本控制機制
 
-版本不再自動計算，也不使用 timestamp。Release tag 採固定四段式，例如 `v5.9.2.2`。
+版本不再自動計算，也不使用 timestamp。Release tag 採固定四段式，例如 `v5.9.2.4`。
 
 ### 程式碼格式化
 

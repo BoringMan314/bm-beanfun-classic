@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Interop;
@@ -37,6 +38,7 @@ namespace Beanfun
 
         private void Main(object sender, StartupEventArgs e)
         {
+            ConfigureLogging();
             WindowsAPI.AttachConsole(-1);
 
             if (bool.Parse(ConfigAppSettings.GetValue("disableHardwareAcceleration", "false")))
@@ -45,6 +47,38 @@ namespace Beanfun
             I18n.LoadLanguage(ConfigAppSettings.GetValue("Language", null));
 
             StartupUri = new Uri("MainWindow.xaml", UriKind.RelativeOrAbsolute);
+        }
+
+        private static void ConfigureLogging()
+        {
+            try
+            {
+                string logDirectory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "BeanfunClassic",
+                    "Logs"
+                );
+                Directory.CreateDirectory(logDirectory);
+
+                var appender = new log4net.Appender.RollingFileAppender
+                {
+                    File = Path.Combine(logDirectory, "Beanfun.log"),
+                    AppendToFile = true,
+                    RollingStyle = log4net.Appender.RollingFileAppender.RollingMode.Size,
+                    MaxSizeRollBackups = 3,
+                    MaximumFileSize = "5MB",
+                    StaticLogFileName = true,
+                    Layout = new log4net.Layout.PatternLayout(
+                        "%date %-5level %logger - %message%newline%exception"
+                    ),
+                };
+                appender.ActivateOptions();
+                log4net.Config.BasicConfigurator.Configure(appender);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Failed to initialize application logging: " + ex.Message);
+            }
         }
 
         private void Application_Exit(object sender, ExitEventArgs e)
@@ -111,31 +145,22 @@ namespace Beanfun
             {
                 if (stream != null)
                 {
-                    if (File.Exists(path))
-                    {
-                        var fileInfo = new FileInfo(path);
-                        if (fileInfo.Length == stream.Length)
-                            return 0;
-
-                        try
-                        {
-                            File.Delete(path);
-                        }
-                        catch
-                        {
-                            return -1;
-                        }
-                    }
+                    byte[] resourceBytes;
+                    using (var reader = new BinaryReader(stream))
+                        resourceBytes = reader.ReadBytes((int)stream.Length);
+                    if (
+                        File.Exists(path)
+                        && File.ReadAllBytes(path).SequenceEqual(resourceBytes)
+                    )
+                        return 0;
 
                     string dir = Path.GetDirectoryName(path);
                     if (!Directory.Exists(dir))
                         Directory.CreateDirectory(dir);
 
-                    stream.Position = 0;
-                    File.WriteAllBytes(
-                        path,
-                        new BinaryReader(stream).ReadBytes((int)stream.Length)
-                    );
+                    string tempPath = path + ".tmp";
+                    File.WriteAllBytes(tempPath, resourceBytes);
+                    File.Move(tempPath, path, true);
                     return 1;
                 }
             }

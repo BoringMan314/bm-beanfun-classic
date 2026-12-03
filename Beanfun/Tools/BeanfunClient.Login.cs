@@ -41,20 +41,29 @@ namespace Beanfun
 
                 SetBaseHeaders(false, "text/html");
                 string indexHtml = this.DownloadString(indexUrl); // 取登入頁與防偽 token
-                string formToken = Regex
-                    .Match(indexHtml, "__RequestVerificationToken[^>]+value=\"([^\"]+)\"")
-                    .Groups[1]
-                    .Value;
-
-                if (string.IsNullOrEmpty(formToken))
-                {
-                    this.errmsg = "LoginNoToken";
-                    return null;
-                }
-
                 if (CheckRecaptchaRequired(skey, indexUrl))
                 {
                     this.errmsg = "LoginRecaptchaRequired";
+                    return null;
+                }
+
+                string formToken = FindRequestVerificationToken(indexHtml);
+
+                if (string.IsNullOrEmpty(formToken))
+                {
+                    string title = Regex
+                        .Match(
+                            indexHtml ?? "",
+                            @"<title[^>]*>(.*?)</title>",
+                            RegexOptions.IgnoreCase | RegexOptions.Singleline
+                        )
+                        .Groups[1]
+                        .Value
+                        .Trim();
+                    Debug.WriteLine(
+                        $"[TwRegularLogin] Verification token missing. Uri={this.ResponseUri}; HtmlLength={indexHtml?.Length ?? 0}; Title={title}"
+                    );
+                    this.errmsg = "LoginNoToken";
                     return null;
                 }
 
@@ -320,6 +329,47 @@ namespace Beanfun
                 Debug.WriteLine($"[CheckRecaptchaRequired] assuming not required: {ex.Message}");
                 return false;
             }
+        }
+
+        private static string FindRequestVerificationToken(string html)
+        {
+            if (string.IsNullOrEmpty(html))
+                return null;
+
+            foreach (
+                Match input in Regex.Matches(
+                    html,
+                    @"<input\b[^>]*>",
+                    RegexOptions.IgnoreCase | RegexOptions.Singleline
+                )
+            )
+            {
+                string tag = input.Value;
+                Match name = Regex.Match(
+                    tag,
+                    @"\sname\s*=\s*(?:""(?<value>[^""]*)""|'(?<value>[^']*)'|(?<value>[^\s>]+))",
+                    RegexOptions.IgnoreCase
+                );
+                if (
+                    !name.Success
+                    || !string.Equals(
+                        WebUtility.HtmlDecode(name.Groups["value"].Value),
+                        "__RequestVerificationToken",
+                        StringComparison.Ordinal
+                    )
+                )
+                    continue;
+
+                Match value = Regex.Match(
+                    tag,
+                    @"\svalue\s*=\s*(?:""(?<value>[^""]*)""|'(?<value>[^']*)'|(?<value>[^\s>]+))",
+                    RegexOptions.IgnoreCase
+                );
+                if (value.Success)
+                    return WebUtility.HtmlDecode(value.Groups["value"].Value);
+            }
+
+            return null;
         }
 
         private void SetJsonHeaders(string verificationToken, string referer)
@@ -711,7 +761,7 @@ namespace Beanfun
 
             if ((string)json["IntResult"] == "2")
             {
-                string test = this.DownloadString(
+                this.DownloadString(
                     "https://tw.newlogin.beanfun.com/login/" + (string)json["StrReslut"]
                 );
                 Regex regex = new Regex("akey=(.*)");
@@ -760,8 +810,18 @@ namespace Beanfun
                     this.errmsg = "LoginNoResponse";
                     return null;
                 }
+
+                // HK now redirects to loginform_newBF.aspx?otp1=...; prefer
+                // the redirect URL and retain the response-body path for older pages.
+                string sessionKey = this.ResponseUri == null
+                    ? null
+                    : HttpUtility.ParseQueryString(this.ResponseUri.Query).Get("otp1");
+                if (!string.IsNullOrEmpty(sessionKey))
+                    return sessionKey;
+
                 Regex regex = new Regex(
-                    "<span id=\"ctl00_ContentPlaceHolder1_lblOtp1\">(.*)</span>"
+                    @"<span\b[^>]*\bid\s*=\s*""[^""]*lblOtp1[^""]*""[^>]*>(.*?)</span>",
+                    RegexOptions.IgnoreCase | RegexOptions.Singleline
                 );
                 if (!regex.IsMatch(response))
                 {

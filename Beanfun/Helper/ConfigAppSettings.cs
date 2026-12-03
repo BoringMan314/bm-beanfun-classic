@@ -5,6 +5,10 @@ namespace Beanfun
 {
     class ConfigAppSettings
     {
+        private static readonly log4net.ILog log = log4net.LogManager.GetLogger(
+            typeof(ConfigAppSettings)
+        );
+
         public static void SetValue(string key, string value)
         {
             try
@@ -14,6 +18,7 @@ namespace Beanfun
                     System.Environment.GetFolderPath(
                         System.Environment.SpecialFolder.ApplicationData
                     ) + "\\BeanfunClassic\\Config.xml";
+                Directory.CreateDirectory(Path.GetDirectoryName(map.ExeConfigFilename));
                 Configuration config = ConfigurationManager.OpenMappedExeConfiguration(
                     map,
                     ConfigurationUserLevel.None
@@ -33,31 +38,9 @@ namespace Beanfun
                 config.Save(ConfigurationSaveMode.Modified);
                 ConfigurationManager.RefreshSection("appSettings");
             }
-            catch
+            catch (System.Exception ex)
             {
-                try
-                {
-                    string filePath =
-                        System.Environment.GetFolderPath(
-                            System.Environment.SpecialFolder.ApplicationData
-                        ) + "\\BeanfunClassic";
-                    DirectoryInfo dir = new DirectoryInfo(filePath);
-                    FileSystemInfo[] fileinfo = dir.GetFileSystemInfos("Config.xml");
-                    foreach (FileSystemInfo i in fileinfo)
-                    {
-                        if (i is DirectoryInfo)
-                        {
-                            DirectoryInfo subdir = new DirectoryInfo(i.FullName);
-                            subdir.Delete(true);
-                        }
-                        else
-                        {
-                            File.Delete(i.FullName);
-                        }
-                    }
-                    SetValue(key, value);
-                }
-                catch { }
+                log.Error("Failed to save application settings.", ex);
             }
         }
 
@@ -80,8 +63,9 @@ namespace Beanfun
                         ? def
                         : config.AppSettings.Settings[key].Value;
             }
-            catch
+            catch (System.Exception ex)
             {
+                log.Warn("Failed to load application settings; using defaults.", ex);
                 value = def;
             }
             return value;

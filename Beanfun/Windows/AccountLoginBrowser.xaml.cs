@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Net;
 using System.Threading.Tasks;
 using System.Windows;
@@ -22,10 +21,7 @@ namespace Beanfun
             _skey = skey;
             _account = account ?? "";
             _password = password ?? "";
-            Environment.SetEnvironmentVariable(
-                "WEBVIEW2_USER_DATA_FOLDER",
-                Path.GetTempPath() + "\\BeanfunClassic\\WebView2\\"
-            );
+            wb_Main.CreationProperties = WebView2Helper.CreateCreationProperties();
             Loaded += OnLoaded;
             Closed += OnClosed;
         }
@@ -40,19 +36,6 @@ namespace Beanfun
         {
             Loaded -= OnLoaded;
             wb_Main.CoreWebView2InitializationCompleted += OnWebViewReady;
-
-            if (bool.Parse(ConfigAppSettings.GetValue("disableHardwareAcceleration", "false")))
-            {
-                string userDataFolder = Path.Combine(
-                    Path.GetTempPath(),
-                    "BeanfunClassic",
-                    "WebView2"
-                );
-                var options = new CoreWebView2EnvironmentOptions();
-                options.AdditionalBrowserArguments = "--disable-gpu --disable-gpu-compositing";
-                var env = await CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
-                await wb_Main.EnsureCoreWebView2Async(env);
-            }
 
             wb_Main.Source = new Uri($"https://login.beanfun.com/Login/Index?pSKey={_skey}");
         }

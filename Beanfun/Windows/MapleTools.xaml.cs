@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Windows;
 
@@ -26,14 +27,14 @@ namespace Beanfun
             if (App.LoginRegion == "HK")
                 MessageBox.Show(TryFindResource("MsgPlayerReport") as string);
             new WebBrowser(
-                "https://event.beanfun.com/customerservice/PluginReporting/PlayerReport.aspx"
+                "https://event.beanfun.com/customerservice/PluginReporting/PluginBoard/PluginBoardJQ.aspx"
             ).Show();
         }
 
         private void btn_VideoReport_Click(object sender, RoutedEventArgs e)
         {
             new WebBrowser(
-                "https://event.beanfun.com/MapleStory/eventad/EventAD.aspx?EventADID=3453"
+                "https://beanfun-event.beanfun.com/EventAD_Mobile/EventAD?eventAdId=3453"
             ).Show();
         }
 
@@ -58,9 +59,22 @@ namespace Beanfun
             if (result != MessageBoxResult.Yes)
                 return;
 
-            DirectoryInfo gameDir = new DirectoryInfo(
-                Path.GetDirectoryName(App.MainWnd.settingPage.t_GamePath.Text)
-            );
+            string gamePath = App.MainWnd?.settingPage?.t_GamePath?.Text;
+            if (string.IsNullOrWhiteSpace(gamePath) || !File.Exists(gamePath))
+            {
+                MessageBox.Show(TryFindResource("MsgRecyclingNoGamePath") as string);
+                return;
+            }
+
+            string gameDirPath = Path.GetDirectoryName(gamePath);
+            if (string.IsNullOrWhiteSpace(gameDirPath) || !Directory.Exists(gameDirPath))
+            {
+                MessageBox.Show(TryFindResource("MsgRecyclingNoGamePath") as string);
+                return;
+            }
+
+            DirectoryInfo gameDir = new DirectoryInfo(gameDirPath);
+            bool hasFailure = false;
 
             string[] dirList = new string[]
             {
@@ -72,40 +86,77 @@ namespace Beanfun
 
             foreach (string dir in dirList)
             {
-                if (!Directory.Exists($"{gameDir.FullName}\\{dir}"))
+                if (!Directory.Exists(Path.Combine(gameDir.FullName, dir)))
                     continue;
                 try
                 {
-                    Directory.Delete($"{gameDir.FullName}\\{dir}", true);
+                    Directory.Delete(Path.Combine(gameDir.FullName, dir), true);
                 }
-                catch { }
+                catch
+                {
+                    hasFailure = true;
+                }
             }
 
-            foreach (DirectoryInfo di in gameDir.GetDirectories()) // 刪更新失敗的快取資料夾
+            try
             {
-                try
+                foreach (DirectoryInfo di in gameDir.GetDirectories()) // 刪更新失敗的快取資料夾
                 {
                     if (di.Name.EndsWith(".$$$"))
-                        di.Delete(true);
+                    {
+                        try
+                        {
+                            di.Delete(true);
+                        }
+                        catch
+                        {
+                            hasFailure = true;
+                        }
+                    }
                 }
-                catch { }
+            }
+            catch
+            {
+                hasFailure = true;
             }
 
-            foreach (FileInfo fi in gameDir.GetFiles()) // 刪傾印與多餘 DLL
+            try
             {
-                try
+                foreach (FileInfo fi in gameDir.GetFiles()) // 刪傾印與多餘 DLL
                 {
                     if (
-                        fi.Name.ToLower().EndsWith(".dmp")
-                        || fi.Name.ToLower().Equals("localeemulator.dll")
-                        || fi.Name.ToLower().Equals("loaderdll.dll")
+                        fi.Name.EndsWith(".dmp", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(
+                            fi.Name,
+                            "localeemulator.dll",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || string.Equals(
+                            fi.Name,
+                            "loaderdll.dll",
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
-                        fi.Delete();
+                    {
+                        try
+                        {
+                            fi.Delete();
+                        }
+                        catch
+                        {
+                            hasFailure = true;
+                        }
+                    }
                 }
-                catch { }
+            }
+            catch
+            {
+                hasFailure = true;
             }
 
-            MessageBox.Show(TryFindResource("MsgRecyclingDone") as string);
+            MessageBox.Show(
+                TryFindResource(hasFailure ? "MsgRecyclingFailed" : "MsgRecyclingDone") as string
+            );
         }
     }
 }

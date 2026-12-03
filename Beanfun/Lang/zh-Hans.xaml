@@ -42,6 +42,7 @@
 			c10.7,132,29.3,230.3,56,295c8.7,20,18,38.7,28,56c50-82.7,78-199.7,84-351H1702.1z</Geometry
   >
   <system:String x:Key="AppName">缤放</system:String>
+  <system:String x:Key="Error">发生错误</system:String>
   <system:String x:Key="About">关于</system:String>
   <system:String x:Key="Settings">设置</system:String>
   <system:String x:Key="Close">关闭</system:String>
@@ -50,7 +51,7 @@
     >&lt;R&gt;本程序&lt;B&gt;&lt;R Foreground="Red"&gt;不是&lt;/R&gt;游戏橘子数位科技&lt;/B&gt;开发的官方客户端程序&lt;L/&gt;&lt;L/&gt;关于游戏账号使用第三方的方式登录请再三斟酌并且请确认您下载当前程序的途径是否安全&lt;L/&gt;&lt;L/&gt;Beanfun 经典 UI — 旧版界面维护分支&lt;L/&gt;&lt;/R&gt;</system:String
   >
   <system:String x:Key="Contact">联系开发者</system:String>
-  <system:String x:Key="Email">发送邮件</system:String>
+  <system:String x:Key="Email">开发者主页</system:String>
   <system:String x:Key="AccountList">帐号列表</system:String>
   <system:String x:Key="GameChange">更换游戏</system:String>
   <system:String x:Key="GameStart">启动游戏</system:String>
@@ -96,6 +97,8 @@
   <system:String x:Key="QRCodeLogin">二维码便利登</system:String>
   <system:String x:Key="AccountNeed">请输入账号</system:String>
   <system:String x:Key="PasswordNeed">请输入密码</system:String>
+  <system:String x:Key="BackupPasswordTooShort">备份密码至少需要 8 个字符。</system:String>
+  <system:String x:Key="BackupLegacyUnsupported">此备份格式较旧且不具完整性验证。请使用旧版程序恢复，再更新账号资料。</system:String>
   <system:String x:Key="DeleteAccount">删除账号</system:String>
   <system:String x:Key="MsgDeleteAccount"
     >即将删除账号「{0}」，此操作不可恢复，是否确定要删除？</system:String
@@ -234,6 +237,8 @@
   <system:String x:Key="Recycling">回收枫之谷文件夹空间</system:String>
   <system:String x:Key="MsgRecycling">是否需要回收空间(更新游戏时请不要使用此功能)？</system:String>
   <system:String x:Key="MsgRecyclingDone">枫之谷文件夹空间回收完成</system:String>
+  <system:String x:Key="MsgRecyclingNoGamePath">尚未指定有效的枫之谷游戏路径。请先设置游戏执行文件后再回收。</system:String>
+  <system:String x:Key="MsgRecyclingFailed">回收失败，部分资料无法删除。请关闭游戏或更新程序后重试。</system:String>
   <system:String x:Key="PlayerReport">外挂举报(GM上线核实)</system:String>
   <system:String x:Key="MsgPlayerReport"
     >「新枫之谷」即时举报功能需要登录台湾Beanfun账号，不支持香港Beanfun账号，您可以自行注册一个台湾Beanfun账号用来举报。</system:String
@@ -290,7 +295,7 @@
     >网络连接错误，请检查官方网站连接是否正常。</system:String
   >
   <system:String x:Key="GetOtpError">密码取得失败。</system:String>
-  <system:String x:Key="InitAccountError">账号记录初始化失败，未知的错误。</system:String>
+  <system:String x:Key="InitAccountError">账号资料无法载入，原始文件已保留。请到“设置 → 管理账号 → 备份复原”导入备份。</system:String>
   <system:String x:Key="LoadDataError"
     >从乐豆官网加载信息出错，错误信息：{0}\r\n\r\n\r\n可能有如下原因：\r\n1.乐豆网站暂时维修中无法访问\r\n2.本机无法直接与乐豆连接\r\n3.如果有用游戏代理然后浏览器能访问乐豆网站，那么可能就是代理没有对本应用进行代理</system:String
   >
@@ -312,6 +317,7 @@
   <system:String x:Key="LoginJsonParseFailed"
     >检测登录结果失败，未找到返回的Json信息。</system:String
   >
+  <system:String x:Key="LoginNoToken">无法取得登录页验证信息，可能是网站验证或页面已变更，请稍后重试。</system:String>
   <system:String x:Key="LoginNoViewstate"
     >登录失败，未找到Viewstate信息，请检查网络连接。</system:String
   >
@@ -348,10 +354,9 @@
   <system:String x:Key="MsgNeedBeanfunAuth"
     >此账号需透过beanfun! 游戏授权登录。\r\n请使用beanfun! 游戏授权登录。</system:String
   >
-  <system:String x:Key="MsgCantFindGame"
-    >无法正确检测游戏安装状态。请按一下&lt;是&gt;来重新检测。若未安装游戏，请按一下&lt;否&gt;开始下载。</system:String
+  <system:String x:Key="MsgCantFindGame" xml:space="preserve"
+    >无法正确检测游戏安装状态。&#xA;请按一下&lt;是&gt;来重新检测。&#xA;若未安装游戏，请按一下&lt;否&gt;开始下载。</system:String
   >
-  <system:String x:Key="MsgGamePathHaveWChar">游戏路径有中文，可能无法正常运行。</system:String>
   <system:String x:Key="MsgGameAlreadyRun"
     >游戏已经运行,可能是客户端问题导致未完全结束程序,是否要结束游戏?</system:String
   >
@@ -404,4 +409,34 @@
     >系统已成功将您的旧版帐号资料自动升级至新格式！&#x0a;您现在可以正常使用所有帐号。</system:String
   >
   <system:String x:Key="LegacyDataMigrateTitle">资料转换成功</system:String>
+  <system:String x:Key="Minimize">最小化</system:String>
+  <system:String x:Key="Version">版本</system:String>
+  <system:String x:Key="Back">返回</system:String>
+  <system:String x:Key="Logout">登出</system:String>
+  <system:String x:Key="Tools">工具</system:String>
+  <system:String x:Key="CustomerService">客服中心</system:String>
+  <system:String x:Key="Cancel">取消</system:String>
+  <system:String x:Key="HongKong">香港</system:String>
+  <system:String x:Key="Yes">是</system:String>
+  <system:String x:Key="No">否</system:String>
+  <system:String x:Key="UpdateChannel">更新通道</system:String>
+  <system:String x:Key="IAgree">我同意</system:String>
+  <system:String x:Key="Weapon">武器</system:String>
+  <system:String x:Key="Glove">手套</system:String>
+  <system:String x:Key="Armor">其他防具</system:String>
+  <system:String x:Key="ScrollBlack">黑暗卷</system:String>
+  <system:String x:Key="ScrollV">V卷</system:String>
+  <system:String x:Key="ScrollX">X卷</system:String>
+  <system:String x:Key="ScrollRed">Red卷</system:String>
+  <system:String x:Key="ScrollSuMin">宿命卷</system:String>
+  <system:String x:Key="GloryMin">最低</system:String>
+  <system:String x:Key="GloryAverage">平均</system:String>
+  <system:String x:Key="GloryMax">最高</system:String>
+  <system:String x:Key="PerfectCoreNeedSkills">需要的技能</system:String>
+  <system:String x:Key="PerfectCoreMyCores">已有核心</system:String>
+  <system:String x:Key="Main">主</system:String>
+  <system:String x:Key="Secondary">副</system:String>
+  <system:String x:Key="Others">其他</system:String>
+  <system:String x:Key="ToolBox">工具箱</system:String>
+  <system:String x:Key="Normal">正常</system:String>
 </ResourceDictionary>

@@ -513,11 +513,11 @@ namespace Beanfun
             else
             {
                 response = this.UploadString(
-                    "http://bfweb.hk.beanfun.com/HK/accounts_management/01Accounts.aspx",
+                    "https://bfweb.hk.beanfun.com/HK/accounts_management/01Accounts.aspx",
                     payload
                 );
                 response = this.DownloadString(
-                    "http://bfweb.hk.beanfun.com/HK/accounts_management/03.aspx"
+                    "https://bfweb.hk.beanfun.com/HK/accounts_management/03.aspx"
                 );
             }
 
@@ -561,7 +561,7 @@ namespace Beanfun
                 );
             else
                 response = this.UploadString(
-                    "http://bfweb.hk.beanfun.com/HK/accounts_management/03.aspx",
+                    "https://bfweb.hk.beanfun.com/HK/accounts_management/03.aspx",
                     payload
                 );
 
