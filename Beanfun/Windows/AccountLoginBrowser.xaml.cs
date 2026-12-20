@@ -14,6 +14,7 @@ namespace Beanfun
         private readonly string _account;
         private readonly string _password;
         private bool _loginCompleted;
+        private bool _returningToLogin;
 
         public AccountLoginBrowser(string skey, string account, string password)
         {
@@ -29,7 +30,7 @@ namespace Beanfun
         private void OnClosed(object sender, EventArgs e)
         {
             if (!_loginCompleted)
-                App.MainWnd.bfClient = null; // 未登入完成就關窗，重設用戶端
+                App.MainWnd?.ReturnToLoginPage(); // 未完成登入或關閉視窗時返回原登入頁
         }
 
         private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -46,7 +47,10 @@ namespace Beanfun
         )
         {
             if (!e.IsSuccess || wb_Main.CoreWebView2 == null)
+            {
+                ReturnToLoginPage();
                 return;
+            }
 
             wb_Main.CoreWebView2.NewWindowRequested += (s, args) =>
             {
@@ -55,6 +59,7 @@ namespace Beanfun
             };
 
             wb_Main.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
+            wb_Main.CoreWebView2.ScriptDialogOpening += OnScriptDialogOpening;
 
             try
             {
@@ -136,7 +141,26 @@ namespace Beanfun
             CoreWebView2NavigationCompletedEventArgs e
         )
         {
+            if (!e.IsSuccess)
+            {
+                ReturnToLoginPage();
+                return;
+            }
+
             string url = wb_Main.Source?.ToString() ?? "";
+            try
+            {
+                string pageText = await wb_Main.CoreWebView2.ExecuteScriptAsync(
+                    "document.body ? document.body.innerText : ''"
+                );
+                if (IsOfficialLoginError(pageText))
+                {
+                    ReturnToLoginPage();
+                    return;
+                }
+            }
+            catch { }
+
             if (
                 url.Contains("beanfun.com")
                 && (
@@ -148,6 +172,37 @@ namespace Beanfun
             {
                 await TryCompleteLogin();
             }
+        }
+
+        private void OnScriptDialogOpening(
+            object sender,
+            CoreWebView2ScriptDialogOpeningEventArgs e
+        )
+        {
+            if (!IsOfficialLoginError(e.Message))
+                return;
+
+            e.Accept();
+            Dispatcher.BeginInvoke(new Action(ReturnToLoginPage));
+        }
+
+        private static bool IsOfficialLoginError(string text)
+        {
+            return !string.IsNullOrEmpty(text)
+                && (
+                    text.IndexOf("Fin1", StringComparison.OrdinalIgnoreCase) >= 0
+                    || text.IndexOf("系統異常", StringComparison.OrdinalIgnoreCase) >= 0
+                    || text.IndexOf("系统异常", StringComparison.OrdinalIgnoreCase) >= 0
+                );
+        }
+
+        private void ReturnToLoginPage()
+        {
+            if (_loginCompleted || _returningToLogin)
+                return;
+
+            _returningToLogin = true;
+            Close();
         }
 
         private async Task TryCompleteLogin()

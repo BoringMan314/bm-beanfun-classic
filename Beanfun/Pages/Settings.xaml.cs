@@ -123,7 +123,6 @@ namespace Beanfun
                 "autoKillPatcher",
                 Convert.ToString((bool)autoKillPatcher.IsChecked)
             );
-            App.MainWnd.checkPatcher.IsEnabled = (bool)autoKillPatcher.IsChecked;
         }
 
         private void autoStartGame_CheckedChanged(object sender, RoutedEventArgs e)

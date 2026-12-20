@@ -9,6 +9,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -99,6 +100,10 @@ namespace Beanfun
         public IniData INIData = null;
 
         public WindowAccentCompositor compositor = null;
+        private const int PatcherGuardChecks = 20;
+        private int patcherChecksRemaining;
+        private bool patcherCheckRunning;
+        private bool patcherWarningShown;
 
         public MainWindow()
         {
@@ -142,7 +147,7 @@ namespace Beanfun
             this.qrCheckLogin.Tick += this.qrCheckLogin_Tick;
             this.checkPlayPage.Interval = TimeSpan.FromMilliseconds(100); // 關閉遊戲啟動提示頁
             this.checkPlayPage.Tick += this.checkPlayPage_Tick;
-            this.checkPatcher.Interval = TimeSpan.FromMilliseconds(100); // 攔截遊戲自動更新
+            this.checkPatcher.Interval = TimeSpan.FromMilliseconds(100); // 遊戲啟動後短時間攔截更新程式
             this.checkPatcher.Tick += this.checkPatcher_Tick;
             this.bfAPPAutoLogin.Interval = TimeSpan.FromSeconds(2); // beanfun App 授權登入
             this.bfAPPAutoLogin.Tick += this.bfAPPAutoLogin_Tick;
@@ -557,9 +562,6 @@ namespace Beanfun
 
                 settingPage.autoKillPatcher.Visibility = Visibility.Visible;
 
-                if ((bool)settingPage.autoKillPatcher.IsChecked)
-                    checkPatcher.IsEnabled = true;
-
                 settingPage.btn_Tools.Visibility = Visibility.Visible;
             }
             else
@@ -567,8 +569,6 @@ namespace Beanfun
                 settingPage.skipPlayWnd.Visibility = Visibility.Collapsed;
                 checkPlayPage.IsEnabled = false;
                 settingPage.autoKillPatcher.Visibility = Visibility.Collapsed;
-                checkPatcher.IsEnabled = false;
-
                 if (gameCode == "610096_TE")
                     settingPage.btn_Tools.Visibility = Visibility.Visible;
                 else
@@ -1165,6 +1165,9 @@ namespace Beanfun
 
         public void do_Login()
         {
+            if (loginWorker.IsBusy)
+                return;
+
             btn_Region.Visibility = Visibility.Collapsed;
             this.loginWorker.RunWorkerAsync(App.LoginMethod);
             frame.Content = loginWaitPage;
@@ -1304,6 +1307,12 @@ namespace Beanfun
             ShowAccountListPage();
         }
 
+        public void ReturnToLoginPage()
+        {
+            bfClient = null;
+            NavigateLoginPage();
+        }
+
         public void RecaptchaLoginCompleted(
             string webToken,
             System.Collections.Generic.List<System.Net.Cookie> cookies
@@ -1427,12 +1436,20 @@ namespace Beanfun
                     + ex.StackTrace;
             }
 
+            if (loginWorker.CancellationPending)
+            {
+                e.Cancel = true;
+                e.Result = null;
+            }
+
             ResumeWork();
         }
 
         private void loginWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e) // 登入完成
         {
             Console.WriteLine("loginWorker end");
+            if (e != null && e.Cancelled)
+                return;
             if (e != null && e.Error != null)
             {
                 errexit(e.Error.Message, 1);
@@ -1871,6 +1888,7 @@ namespace Beanfun
                         Process.Start(startInfo);
                         break;
                 }
+                StartPatcherGuard(gameCode);
                 Console.WriteLine("try open game done");
             }
             catch (Exception ex)
@@ -2456,32 +2474,48 @@ namespace Beanfun
             catch { }
         }
 
-        private void checkPatcher_Tick(object sender, EventArgs e)
+        private void StartPatcherGuard(string gameCode)
         {
-            if (settingPage == null || settingPage.t_GamePath == null)
+            if (
+                (gameCode != "610074_T9" && gameCode != "610075_T9")
+                || settingPage?.autoKillPatcher?.IsChecked != true
+            )
                 return;
+
+            patcherChecksRemaining = PatcherGuardChecks;
+            patcherWarningShown = false;
+            checkPatcher.Stop();
+            checkPatcher.Start();
+        }
+
+        private async void checkPatcher_Tick(object sender, EventArgs e)
+        {
+            if (patcherChecksRemaining <= 0)
+            {
+                checkPatcher.Stop();
+                return;
+            }
+            if (patcherCheckRunning)
+                return;
+
+            patcherChecksRemaining--;
+            string gamePath = settingPage?.t_GamePath?.Text;
+            if (string.IsNullOrWhiteSpace(gamePath))
+                return;
+
+            patcherCheckRunning = true;
             bool found = false;
             try
             {
-                string patherPath =
-                    Path.GetDirectoryName(settingPage.t_GamePath.Text) + "\\Patcher.exe";
-                foreach (Process process in Process.GetProcessesByName("Patcher"))
-                {
-                    try
-                    {
-                        if (process.MainModule.FileName == patherPath)
-                        {
-                            process.Kill();
-                            found = true;
-                        }
-                    }
-                    catch { }
-                }
+                found = await Task.Run(() => KillGamePatcher(gamePath));
             }
             catch { }
 
-            if (found)
+            try
             {
+            if (found && !patcherWarningShown)
+            {
+                patcherWarningShown = true;
                 short ClientMapleMajor = 0;
                 short ClientMapleMinor = 0;
                 short SrvMapleMajor = 0;
@@ -2615,6 +2649,43 @@ namespace Beanfun
                         }
                     );
             }
+            }
+            catch { }
+            finally
+            {
+            patcherCheckRunning = false;
+            if (patcherChecksRemaining <= 0)
+                checkPatcher.Stop();
+            }
+        }
+
+        private static bool KillGamePatcher(string gamePath)
+        {
+            bool found = false;
+            try
+            {
+                string expectedPath = Path.Combine(
+                    Path.GetDirectoryName(gamePath) ?? "",
+                    "Patcher.exe"
+                );
+                foreach (Process process in Process.GetProcessesByName("Patcher"))
+                {
+                    using (process)
+                    {
+                        try
+                        {
+                            if (process.MainModule?.FileName == expectedPath)
+                            {
+                                process.Kill();
+                                found = true;
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch { }
+            return found;
         }
 
         private void verifyWorker_DoWork(object sender, DoWorkEventArgs e)

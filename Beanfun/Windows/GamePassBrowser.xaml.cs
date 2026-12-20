@@ -11,6 +11,7 @@ namespace Beanfun
         private readonly string _skey;
         private bool _hasClickedGamePass = false;
         private bool _loginCompleted = false;
+        private bool _returningToLogin = false;
 
         public GamePassBrowser(string skey)
         {
@@ -25,7 +26,7 @@ namespace Beanfun
         {
             if (!_loginCompleted)
             {
-                App.MainWnd.bfClient = null; // 未登入完成就關窗，重設用戶端
+                App.MainWnd?.ReturnToLoginPage(); // 未完成登入或關閉視窗時返回原登入頁
             }
         }
 
@@ -41,6 +42,12 @@ namespace Beanfun
 
         private void OnWebViewReady(object sender, CoreWebView2InitializationCompletedEventArgs e)
         {
+            if (!e.IsSuccess || wb_Main.CoreWebView2 == null)
+            {
+                ReturnToLoginPage();
+                return;
+            }
+
             wb_Main.CoreWebView2.NewWindowRequested += (s, args) =>
             {
                 wb_Main.CoreWebView2.Navigate(args.Uri);
@@ -48,6 +55,7 @@ namespace Beanfun
             };
 
             wb_Main.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
+            wb_Main.CoreWebView2.ScriptDialogOpening += OnScriptDialogOpening;
 
             if (App.MainWnd.bfClient != null)
             {
@@ -68,7 +76,25 @@ namespace Beanfun
             CoreWebView2NavigationCompletedEventArgs e
         )
         {
+            if (!e.IsSuccess)
+            {
+                ReturnToLoginPage();
+                return;
+            }
+
             string url = wb_Main.Source?.ToString() ?? "";
+            try
+            {
+                string pageText = await wb_Main.CoreWebView2.ExecuteScriptAsync(
+                    "document.body ? document.body.innerText : ''"
+                );
+                if (IsOfficialLoginError(pageText))
+                {
+                    ReturnToLoginPage();
+                    return;
+                }
+            }
+            catch { }
 
             if (!_hasClickedGamePass && url.Contains("Login/Index")) // 登入頁自動點 GamePass
             {
@@ -96,6 +122,37 @@ namespace Beanfun
             {
                 await TryCompleteLogin();
             }
+        }
+
+        private void OnScriptDialogOpening(
+            object sender,
+            CoreWebView2ScriptDialogOpeningEventArgs e
+        )
+        {
+            if (!IsOfficialLoginError(e.Message))
+                return;
+
+            e.Accept();
+            Dispatcher.BeginInvoke(new Action(ReturnToLoginPage));
+        }
+
+        private static bool IsOfficialLoginError(string text)
+        {
+            return !string.IsNullOrEmpty(text)
+                && (
+                    text.IndexOf("Fin1", StringComparison.OrdinalIgnoreCase) >= 0
+                    || text.IndexOf("系統異常", StringComparison.OrdinalIgnoreCase) >= 0
+                    || text.IndexOf("系统异常", StringComparison.OrdinalIgnoreCase) >= 0
+                );
+        }
+
+        private void ReturnToLoginPage()
+        {
+            if (_loginCompleted || _returningToLogin)
+                return;
+
+            _returningToLogin = true;
+            Close();
         }
 
         private async System.Threading.Tasks.Task TryCompleteLogin()

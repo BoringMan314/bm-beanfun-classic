@@ -17,11 +17,14 @@ namespace Beanfun
         {
             App.MainWnd.loginWorker.CancelAsync();
             App.MainWnd.totpWorker.CancelAsync();
+            App.MainWnd.CancelWork();
             App.MainWnd.bfAPPAutoLogin.IsEnabled = false;
             t_Info.Content = TryFindResource("MsgLogging") as string;
             if (App.LoginMethod == (int)LoginMethod.QRCode)
                 App.MainWnd.loginMethodChanged();
-            App.MainWnd.return_page = App.MainWnd.loginPage;
+            App.MainWnd.return_page = null;
+            App.MainWnd.btn_Region.Visibility = Visibility.Visible;
+            App.MainWnd.frame.Content = App.MainWnd.loginPage;
         }
     }
 }
